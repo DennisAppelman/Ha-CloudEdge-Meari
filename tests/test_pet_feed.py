@@ -73,6 +73,7 @@ class TreatButtonTests(unittest.TestCase):
         coord._device = {}
         coord._sn_num = "synthetic-camera"
         coord._device_name = "Synthetic camera"
+        coord._device_category = "ipc"
         coord._is_snap = False
         coord._api = None
         entry = SimpleNamespace(entry_id="entry")
