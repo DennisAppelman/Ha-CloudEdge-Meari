@@ -50,6 +50,7 @@ from ..p2p_streamer import (
     quality_profile_labels,
     supports_adaptive_stream,
 )
+from .talk import TalkMixin
 from .iot import capability_value, iot_value, normalize_iot_values, supports_feature
 
 _LOGGER = logging.getLogger(__name__)
@@ -98,7 +99,7 @@ CHARGING_OFF_ONLY = frozenset({FLIGHT_LIGHT_SWITCH, RGB_LIGHT_SWITCH, LASER_SWIT
 CHARGING_CHECK_IN_S = 3600.0
 
 
-class CoordinatorStateMixin:
+class CoordinatorStateMixin(TalkMixin):
     """Mixin exposing availability and IoT-derived state to HA entities."""
 
     # Set by the Sleep button, cleared by Wake or by turning Wake on Motion on:

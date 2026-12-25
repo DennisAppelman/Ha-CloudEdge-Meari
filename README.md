@@ -190,6 +190,25 @@ Cameras that don't expose a feature simply won't show its entity.
 | Service          | Description |
 |------------------|-------------|
 | `cloudplus.ptz`  | Move (`left`/`right`/`up`/`down`) or stop a PTZ camera. Target a `camera` entity. See [services.yaml](custom_components/cloudplus/services.yaml). |
+| `cloudplus.talk_tone` | Admin only. Play a test tone (default 800 Hz, 2 s, max 5 s) on the camera speaker. |
+
+### Talk
+
+Talk through the camera speaker with the push-to-talk card. Add
+`/cloudplus_static/talk-card.js` as a dashboard resource (type *JavaScript
+module*), then:
+
+```yaml
+type: custom:cloudplus-talk-card
+entity: camera.your_cloudplus_camera
+```
+
+It needs HTTPS (browsers block the microphone otherwise) and a Home Assistant
+administrator, starts a live session if none runs, and stops after 60 s. The
+camera entity may stay disabled. Cameras on the older PPCS path are not
+supported. Clients can also use the websocket commands `cloudplus/talk/start`,
+`cloudplus/talk/audio` (base64 G.711 µ-law, 8 kHz mono, a non-zero multiple of
+320 bytes, at most 1 s per message) and `cloudplus/talk/stop`.
 
 ---
 

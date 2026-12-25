@@ -87,6 +87,7 @@ unsupported choices and out-of-range number writes are rejected locally.
 |------|--------------|
 | `__init__.py` | Lifecycle, IoT cache, wake retry loop, video pipeline glue. |
 | `state.py` | Awake / battery / charge state machine, event fan-out. |
+| `talk.py` | Talk lifecycle: gets the camera live, then feeds the queue in `p2p_streamer/talk.py`. |
 | `motion.py` | Translates raw MQTT alarms into HA binary-sensor pulses. |
 | `iot.py` | Capability parsing and feature checks, IoT value normalization/lookups. |
 | `mpegts.py` + `muxer.py` | ffmpeg-based MPEG-TS muxer (video copy, audio encode). |

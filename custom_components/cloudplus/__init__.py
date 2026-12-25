@@ -32,6 +32,7 @@ from .const import (
 )
 from .coordinator import CloudEdgeMeariCoordinator
 from .api import MeariApiClient, build_api_client
+from .talk_api import async_register_talk_api, async_serve_talk_card
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -354,6 +355,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     await coord.async_start()
+
+    async_register_talk_api(hass)
+    await async_serve_talk_card(hass)
 
     # Register the PTZ service once per integration.
     if not hass.services.has_service(DOMAIN, SERVICE_PTZ):
