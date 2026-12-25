@@ -248,6 +248,11 @@ class CoordinatorStateMixin:
         api = self._api
         return bool(api and api.ptz_stop(self._sn_num))
 
+    def pet_feed(self) -> bool:
+        """Toss one treat."""
+        api = self._api
+        return bool(api and api.pet_feed(self._sn_num))
+
     def wake_camera(self) -> None:
         self._wake_event.set()
         self._extend_live_deadline()
