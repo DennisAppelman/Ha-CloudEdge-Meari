@@ -1,6 +1,6 @@
 """Home Assistant surface for talk: websocket commands and a test tone service.
 
-All of it is **admin-only**: the websocket commands use ``require_admin`` and
+Talking is **admin-only**: the websocket commands use ``require_admin`` and
 the tone service is registered as an admin service, because it drives a
 speaker at the user's home.
 
@@ -18,6 +18,10 @@ The push-to-talk dashboard card in ``frontend/`` is served at TALK_CARD_URL.
 
 Based on github.com/Selim9898/Ha-CloudEdge-Meari (MIT).
 
+Service ``cloudplus.play_sound`` plays an audio file from a folder Home Assistant
+may read (``/config/www``, ``/media``, ``allowlist_external_dirs``). It is not
+admin-only, like the PTZ service and the Give Treat button.
+
 Service ``cloudplus.talk_tone`` plays a sine tone (default 800 Hz, 2 s, max
 5 s) for supervised testing without a client.
 """
@@ -32,6 +36,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from .const import DOMAIN
+from .coordinator.ffmpeg_util import audio_to_ulaw
 from .coordinator.talk import TalkError
 from .p2p_streamer.protocol import (
     TALK_FRAME_BYTES,
@@ -46,6 +51,9 @@ WS_TALK_START = "cloudplus/talk/start"
 WS_TALK_AUDIO = "cloudplus/talk/audio"
 WS_TALK_STOP = "cloudplus/talk/stop"
 SERVICE_TALK_TONE = "talk_tone"
+SERVICE_PLAY_SOUND = "play_sound"
+SOUND_MAX_S = 30.0
+SOUND_MAX_FILE_BYTES = 10 * 1024 * 1024
 AUDIO_MAX_BYTES_PER_MESSAGE = TALK_SAMPLE_RATE  # 1 s of u-law
 TONE_DEFAULT_HZ = 800.0
 TONE_DEFAULT_S = 2.0
@@ -125,6 +133,16 @@ async def talk_stop(hass: Any, entity_id: str, find: Finder = find_coordinator) 
     return {}
 
 
+async def play_ulaw(coord: Any, ulaw: bytes) -> None:
+    """Open talk, play u-law audio to the end, then stop."""
+    await coord.async_talk_start()
+    try:
+        coord.talk_push(ulaw)
+        await asyncio.sleep(len(ulaw) / TALK_SAMPLE_RATE + TONE_TAIL_S)
+    finally:
+        coord.talk_stop()
+
+
 async def play_tone(
     coord: Any,
     frequency_hz: float = TONE_DEFAULT_HZ,
@@ -137,12 +155,24 @@ async def play_tone(
     the wire clears the queue.
     """
     duration_s = max(0.04, min(TONE_MAX_S, float(duration_s)))
-    await coord.async_talk_start()
+    await play_ulaw(coord, tone_ulaw(frequency_hz, duration_s, volume))
+
+
+def load_sound(path: str, volume: float) -> bytes:
+    """Read an audio file as u-law; ``*.b64`` holds a base64-encoded file."""
+    file = Path(path)
     try:
-        coord.talk_push(tone_ulaw(frequency_hz, duration_s, volume))
-        await asyncio.sleep(duration_s + TONE_TAIL_S)
-    finally:
-        coord.talk_stop()
+        if file.stat().st_size > SOUND_MAX_FILE_BYTES:
+            raise ValueError(f"{path} is larger than 10 MB")
+        data = file.read_bytes()
+        if file.suffix == ".b64":
+            data = base64.b64decode(data)
+    except OSError as exc:
+        raise ValueError(f"Cannot read {path}: {exc.strerror}") from exc
+    ulaw = audio_to_ulaw(data, volume=volume, max_s=SOUND_MAX_S)
+    if ulaw is None:
+        raise ValueError(f"{path} is not a playable audio file")
+    return ulaw
 
 
 async def async_serve_talk_card(hass: Any) -> None:
@@ -169,6 +199,7 @@ def async_register_talk_api(hass: Any, find: Finder = find_coordinator) -> None:
     # pylint: disable=import-outside-toplevel
     import voluptuous as vol
     from homeassistant.components import websocket_api
+    from homeassistant.exceptions import HomeAssistantError
     from homeassistant.helpers import config_validation as cv
     from homeassistant.helpers.service import async_register_admin_service
 
@@ -214,6 +245,32 @@ def async_register_talk_api(hass: Any, find: Finder = find_coordinator) -> None:
 
     for command in (ws_talk_start, ws_talk_audio, ws_talk_stop):
         websocket_api.async_register_command(hass, command)
+
+    async def _handle_sound(call: Any) -> None:
+        path = call.data["file"]
+        if not hass.config.is_allowed_path(path):
+            raise HomeAssistantError(f"Home Assistant may not read {path}")
+        try:
+            ulaw = await hass.async_add_executor_job(load_sound, path, call.data["volume"])
+            for entity_id in call.data["entity_id"]:
+                await play_ulaw(_coordinator(hass, entity_id, find), ulaw)
+        except (TalkError, ValueError) as exc:
+            raise HomeAssistantError(str(exc)) from exc
+
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_PLAY_SOUND,
+        _handle_sound,
+        vol.Schema(
+            {
+                vol.Required("entity_id"): cv.entity_ids,
+                vol.Required("file"): cv.string,
+                vol.Optional("volume", default=1.0): vol.All(
+                    vol.Coerce(float), vol.Range(min=0.0, max=4.0)
+                ),
+            }
+        ),
+    )
 
     async def _handle_tone(call: Any) -> None:
         entity_ids = call.data.get("entity_id", [])

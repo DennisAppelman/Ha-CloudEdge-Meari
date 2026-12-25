@@ -191,6 +191,7 @@ Cameras that don't expose a feature simply won't show its entity.
 |------------------|-------------|
 | `cloudplus.ptz`  | Move (`left`/`right`/`up`/`down`) or stop a PTZ camera. Target a `camera` entity. See [services.yaml](custom_components/cloudplus/services.yaml). |
 | `cloudplus.talk_tone` | Admin only. Play a test tone (default 800 Hz, 2 s, max 5 s) on the camera speaker. |
+| `cloudplus.play_sound` | Play an audio `file` (max 30 s) from `/config/www`, `/media` or an allowed folder on the camera speaker. |
 
 ### Talk
 

@@ -74,3 +74,24 @@ def video_to_jpeg(codec: CodecName | str, payload: bytes) -> bytes | None:
         _LOGGER.debug("Snapshot conversion failed: %s", exc)
         return None
     return proc.stdout if proc.returncode == 0 and proc.stdout else None
+
+
+def audio_to_ulaw(payload: bytes, *, volume: float = 1.0, max_s: float = 30.0) -> bytes | None:
+    """Decode any audio file to G.711 u-law, 8 kHz mono, or None if ffmpeg fails."""
+    try:
+        proc = subprocess.run(
+            [
+                "ffmpeg", "-hide_banner", "-loglevel", "error",
+                "-i", "pipe:0", "-vn", "-t", f"{max_s:.2f}",
+                "-af", f"volume={volume:.3f}",
+                "-ac", "1", "-ar", "8000", "-f", "mulaw", "pipe:1",
+            ],
+            input=payload,
+            capture_output=True,
+            timeout=20,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        _LOGGER.debug("Audio conversion failed: %s", exc)
+        return None
+    return proc.stdout if proc.returncode == 0 and proc.stdout else None

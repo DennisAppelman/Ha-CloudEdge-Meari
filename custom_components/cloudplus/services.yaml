@@ -74,3 +74,34 @@ talk_tone:
           min: 0
           max: 1
           step: 0.05
+
+play_sound:
+  name: Play sound
+  description: >-
+    Play an audio file (at most 30 s) on a camera's speaker through the talk
+    channel, for example to call a pet.
+  fields:
+    entity_id:
+      name: Camera
+      description: The CloudEdge / Meari camera entity.
+      required: true
+      selector:
+        entity:
+          integration: cloudplus
+          domain: camera
+    file:
+      name: File
+      description: Full path in a folder Home Assistant may read, such as /config/www or /media.
+      required: true
+      example: /media/bark.mp3
+      selector:
+        text:
+    volume:
+      name: Volume
+      description: Amplitude factor (the camera's speaker volume setting still applies).
+      default: 1
+      selector:
+        number:
+          min: 0
+          max: 4
+          step: 0.1

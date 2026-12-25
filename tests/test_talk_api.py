@@ -114,7 +114,9 @@ def ha_stubs() -> dict[str, ModuleType]:
     ws.async_register_command = lambda _hass, func: ws.registered.append(func)
 
     cv = ModuleType("homeassistant.helpers.config_validation")
-    cv.entity_id = cv.entity_ids = str
+    cv.entity_id = cv.entity_ids = cv.string = str
+    errors = ModuleType("homeassistant.exceptions")
+    errors.HomeAssistantError = type("HomeAssistantError", (Exception,), {})
     service = ModuleType("homeassistant.helpers.service")
     service.admin_services = []
     service.async_register_admin_service = (
@@ -122,6 +124,7 @@ def ha_stubs() -> dict[str, ModuleType]:
     )
     return {
         "voluptuous": vol,
+        "homeassistant.exceptions": errors,
         "homeassistant.components.websocket_api": ws,
         "homeassistant.helpers.config_validation": cv,
         "homeassistant.helpers.service": service,
@@ -131,7 +134,8 @@ def ha_stubs() -> dict[str, ModuleType]:
 class RegistrationTests(unittest.TestCase):
     def test_admin_only_commands_and_service_registered_once(self) -> None:
         stubs = ha_stubs()
-        hass = SimpleNamespace(data={})
+        services = Mock()
+        hass = SimpleNamespace(data={}, services=services)
         with patch.dict(sys.modules, stubs):
             TALK_API.async_register_talk_api(hass)
             TALK_API.async_register_talk_api(hass)  # second camera entry
@@ -142,6 +146,8 @@ class RegistrationTests(unittest.TestCase):
         self.assertEqual(
             stubs["homeassistant.helpers.service"].admin_services, [("cloudplus", "talk_tone")]
         )
+        services.async_register.assert_called_once()
+        self.assertEqual(services.async_register.call_args.args[:2], ("cloudplus", "play_sound"))
 
 
 if __name__ == "__main__":
