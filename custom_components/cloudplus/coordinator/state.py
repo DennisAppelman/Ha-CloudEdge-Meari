@@ -447,6 +447,11 @@ class CoordinatorStateMixin:
         api = self._api
         return bool(api and not self.charging_mode and api.ptz_stop(self._sn_num))
 
+    def pet_feed(self) -> bool:
+        """Toss one treat."""
+        api = self._api
+        return bool(api and api.pet_feed(self._sn_num))
+
     def wake_camera(self) -> None:
         if self.charging_mode:
             _LOGGER.info("Wake Camera ignored for %s: Charging Mode is on", self._device_name)

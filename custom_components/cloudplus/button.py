@@ -1,4 +1,4 @@
-"""Button platform for CloudEdge / Meari — wake camera."""
+"""Button platform for CloudEdge / Meari — wake camera, give treat."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import logging
 from homeassistant.components.button import ButtonEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DOMAIN
@@ -24,10 +24,15 @@ async def async_setup_entry(
 ) -> None:
     """Set up CloudEdge / Meari buttons from a config entry."""
     coord: CloudEdgeMeariCoordinator = hass.data[DOMAIN][entry.entry_id]
+    entities: list[ButtonEntity] = []
     if coord.is_battery_camera:
-        async_add_entities(
-            [CloudEdgeMeariWakeButton(coord, entry), CloudEdgeMeariSleepButton(coord, entry)]
-        )
+        entities += [
+            CloudEdgeMeariWakeButton(coord, entry),
+            CloudEdgeMeariSleepButton(coord, entry),
+        ]
+    if coord.supports_iot("pet_alarm"):
+        entities.append(CloudEdgeMeariTreatButton(coord, entry))
+    async_add_entities(entities)
 
 
 class CloudEdgeMeariWakeButton(CloudEdgeMeariEntity, ButtonEntity):
@@ -68,3 +73,29 @@ class CloudEdgeMeariSleepButton(CloudEdgeMeariEntity, ButtonEntity):
         """End the live session now."""
         _LOGGER.info("Sleep button pressed for %s", self._coordinator.device_name)
         self._coordinator.sleep_camera()
+
+
+class CloudEdgeMeariTreatButton(CloudEdgeMeariEntity, ButtonEntity):
+    """Button to toss one treat from a pet camera."""
+
+    _attr_name = "Give Treat"
+    _attr_icon = "mdi:dog-side"
+
+    def __init__(
+        self, coordinator: CloudEdgeMeariCoordinator, entry: ConfigEntry
+    ) -> None:
+        super().__init__(coordinator, entry)
+        self._attr_unique_id = f"{coordinator.device_uuid}_give_treat"
+
+    async def async_press(self) -> None:
+        """Toss one treat."""
+        name = self._coordinator.device_name
+        try:
+            ok = await self.hass.async_add_executor_job(self._coordinator.pet_feed)
+        except (OSError, RuntimeError, ValueError) as exc:
+            # The request URL carries credentials, so only name the error type.
+            raise HomeAssistantError(
+                f"Could not send the treat command to {name}: {type(exc).__name__}"
+            ) from None
+        if not ok:
+            raise HomeAssistantError(f"{name} did not accept the treat command")

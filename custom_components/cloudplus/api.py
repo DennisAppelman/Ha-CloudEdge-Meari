@@ -37,6 +37,7 @@ from .const import (
     REDIRECT_URL,
     TTID,
 )
+from .meari_commands import PET_FEED
 from .url_util import parse_host as _host
 
 _LOGGER = logging.getLogger(__name__)
@@ -991,6 +992,35 @@ class MeariApiClient:
             },
         )
         return "errid" not in resp
+
+    def pet_feed(self, sn_num: str) -> bool:
+        """Toss one treat from a pet camera (IoT code 845, value 1).
+
+        Like PTZ, the command is sent WITHOUT ``target=server``; with it the
+        cloud only stores the value and the camera never acts. It is sent
+        exactly once, because a repeat would toss a second treat.
+        """
+        params_payload = json.dumps(
+            {
+                "code": 100001,
+                "action": "set",
+                "name": "iot",
+                "iot": {str(PET_FEED): 1},
+            },
+            separators=(",", ":"),
+        )
+        resp = self._openapi_get(
+            "/openapi/device/config",
+            {
+                "action": "set",
+                "params": base64.b64encode(params_payload.encode()).decode(),
+                "deviceid": format_sn(sn_num),
+            },
+        )
+        if "errid" in resp:
+            _LOGGER.warning("Pet feed rejected: errid=%s", resp["errid"])
+            return False
+        return True
 
     def wake_device(self, sn_num: str, device_id: int) -> bool:
         """Wake a dormant camera using both OpenAPI and HTTP methods."""
